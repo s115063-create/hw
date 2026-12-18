@@ -1,0 +1,1207 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>夢幻電子寵物機 - 虛擬小寵物</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts (Noto Sans TC 與 Fredoka 圓體風格) -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        /* 自訂字體與基礎設定 */
+        body {
+            font-family: 'Fredoka', 'Noto Sans TC', sans-serif;
+            background: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%);
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 寵物機外殼質感 */
+        .tamagotchi-shell {
+            background: linear-gradient(145deg, #ff9a9e 0%, #fecfef 99%, #fecfef 100%);
+            box-shadow: 
+                0 20px 50px rgba(255, 154, 158, 0.4),
+                inset 0 -8px 15px rgba(214, 104, 118, 0.3),
+                inset 0 8px 15px rgba(255, 255, 255, 0.8);
+            border: 6px solid #fff0f3;
+        }
+
+        /* 螢幕內部場景 */
+        .pet-screen {
+            transition: background 0.8s ease, box-shadow 0.8s ease;
+            box-shadow: inset 0 6px 15px rgba(0,0,0,0.15);
+        }
+        .screen-day {
+            background: linear-gradient(180deg, #a1c4fd 0%, #c2e9fb 65%, #d4fc79 65%, #96e6a1 100%);
+        }
+        .screen-night {
+            background: linear-gradient(180deg, #0f2027 0%, #203a43 65%, #2c5364 65%, #1e3c72 100%);
+        }
+
+        /* 寵物動態關鍵影格 (Keyframes) */
+        @keyframes breathe {
+            0%, 100% { transform: scale(1, 1) translateY(0); }
+            50% { transform: scale(1.04, 0.96) translateY(4px); }
+        }
+        @keyframes jump {
+            0%, 100% { transform: translateY(0) scale(1, 1); }
+            30% { transform: translateY(-35px) scale(0.95, 1.05); }
+            50% { transform: translateY(-40px) scale(1, 1); }
+            80% { transform: translateY(0) scale(1.08, 0.92); }
+        }
+        @keyframes wobble {
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(-8deg); }
+            75% { transform: rotate(8deg); }
+        }
+        @keyframes blink {
+            0%, 92%, 100% { transform: scaleY(1); }
+            96% { transform: scaleY(0.1); }
+        }
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(0.8); }
+            100% { opacity: 0; transform: translateY(-60px) scale(1.3); }
+        }
+        @keyframes zzzFloat {
+            0% { opacity: 0; transform: translate(0, 0) scale(0.6); }
+            50% { opacity: 1; }
+            100% { opacity: 0; transform: translate(20px, -45px) scale(1.2); }
+        }
+        @keyframes eatChew {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.15, 0.85); }
+        }
+
+        /* 動畫套用類別 */
+        .anim-breathe { animation: breathe 2.8s infinite ease-in-out; transform-origin: bottom center; }
+        .anim-jump { animation: jump 0.6s ease-in-out; transform-origin: bottom center; }
+        .anim-wobble { animation: wobble 1.2s infinite ease-in-out; transform-origin: bottom center; }
+        .anim-eat { animation: eatChew 0.35s infinite ease-in-out; transform-origin: bottom center; }
+        .eye-blink { animation: blink 4s infinite; transform-origin: center; }
+        .particle-float { animation: floatUp 1.2s forwards ease-out; pointer-events: none; }
+        .zzz-anim { animation: zzzFloat 2.5s infinite ease-out; }
+
+        /* 3D 實體按鈕質感 */
+        .btn-3d {
+            transition: all 0.1s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.15), 0 8px 15px rgba(0,0,0,0.1);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.15), 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        /* 自訂捲軸 */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.05); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 154, 158, 0.6); border-radius: 10px; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-3 sm:p-6 bg-gradient-to-br from-pink-100 via-purple-100 to-indigo-100 text-gray-800">
+
+    <!-- 主容器：響應式雙欄或單欄設計 -->
+    <div class="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+        <!-- 左側/上方：電子寵物機主體 (佔 7 欄) -->
+        <div class="lg:col-span-7 tamagotchi-shell rounded-[3rem] p-5 sm:p-7 flex flex-col items-center relative">
+            
+            <!-- 頂部資訊欄：名字、等級、金幣 -->
+            <div class="w-full flex flex-wrap justify-between items-center bg-white/85 backdrop-blur-sm rounded-2xl px-4 py-2.5 mb-4 shadow-sm">
+                <div class="flex items-center gap-2">
+                    <span id="stage-badge" class="bg-pink-500 text-white text-xs font-bold px-2.5 py-1 rounded-full shadow-sm">蛋蛋期</span>
+                    <h1 id="pet-name-display" class="text-lg sm:text-xl font-bold text-gray-800 tracking-wide">波波</h1>
+                    <button onclick="openRenameModal()" title="修改名字" class="text-gray-400 hover:text-pink-500 transition p-1">
+                        ✏️
+                    </button>
+                </div>
+                
+                <div class="flex items-center gap-3 text-sm font-bold">
+                    <div class="flex items-center gap-1 bg-amber-100 text-amber-700 px-3 py-1 rounded-full">
+                        <span>🪙</span>
+                        <span id="coin-display">100</span>
+                    </div>
+                    <div class="flex items-center gap-1 bg-indigo-100 text-indigo-700 px-3 py-1 rounded-full">
+                        <span>⭐ Lv.</span>
+                        <span id="level-display">1</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 經驗值條 -->
+            <div class="w-full bg-white/60 rounded-full h-2.5 mb-4 overflow-hidden p-0.5 shadow-inner">
+                <div id="xp-bar" class="bg-gradient-to-r from-indigo-400 to-purple-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+
+            <!-- 寵物互動螢幕 -->
+            <div id="pet-screen" class="pet-screen screen-day w-full h-72 sm:h-80 rounded-[2rem] border-4 border-white relative overflow-hidden flex flex-col items-center justify-end pb-6 cursor-pointer select-none">
+                
+                <!-- 背景裝飾 (太陽/月亮、雲朵/星星) -->
+                <div id="sky-decor" class="absolute top-4 right-6 text-4xl transition-all duration-700">☀️</div>
+                <div id="cloud-1" class="absolute top-6 left-8 text-3xl opacity-80 transition-all duration-700">☁️</div>
+                <div id="cloud-2" class="absolute top-12 left-28 text-2xl opacity-60 transition-all duration-700">☁️</div>
+
+                <!-- 寵物狀態氣泡對話框 -->
+                <div id="speech-bubble" class="opacity-0 transition-opacity duration-300 absolute top-5 bg-white/95 text-gray-700 font-bold text-sm px-4 py-2 rounded-2xl shadow-md border border-pink-100 z-20 pointer-events-none">
+                    好開心呀！💕
+                </div>
+
+                <!-- 睡覺 Zzz 特效容器 -->
+                <div id="zzz-container" class="hidden absolute top-16 right-1/3 text-2xl font-bold text-yellow-200 z-20 pointer-events-none">
+                    <span class="inline-block zzz-anim">Z</span>
+                    <span class="inline-block zzz-anim" style="animation-delay: 0.8s;">z</span>
+                    <span class="inline-block zzz-anim" style="animation-delay: 1.6s;">z</span>
+                </div>
+
+                <!-- 便便容器 (動態生成) -->
+                <div id="poop-container" class="absolute bottom-4 left-6 right-6 flex justify-between items-end pointer-events-none z-10 px-4"></div>
+
+                <!-- 特效粒子容器 (愛心、泡泡、食物) -->
+                <div id="particle-container" class="absolute inset-0 pointer-events-none z-30 overflow-hidden"></div>
+
+                <!-- 純 SVG 繪製的虛擬寵物角色 -->
+                <div id="pet-wrapper" onclick="petInteract()" class="relative z-20 w-40 h-40 sm:w-44 sm:h-44 flex items-center justify-center anim-breathe transition-transform">
+                    <svg id="pet-svg" viewBox="0 0 200 200" class="w-full h-full drop-shadow-lg overflow-visible">
+                        <!-- 陰影 -->
+                        <ellipse cx="100" cy="182" rx="50" ry="10" fill="rgba(0,0,0,0.18)" />
+                        
+                        <!-- 階段 0: 寵物蛋 (Egg) -->
+                        <g id="stage-egg">
+                            <path d="M100 30 C145 30, 165 95, 160 140 C155 170, 130 180, 100 180 C70 180, 45 170, 40 140 C35 95, 55 30, 100 30 Z" fill="#FFF8E7" stroke="#F3D098" stroke-width="4"/>
+                            <!-- 蛋殼花紋 -->
+                            <circle cx="75" cy="85" r="10" fill="#FFB5A7" opacity="0.8"/>
+                            <circle cx="128" cy="110" r="14" fill="#FCD5CE" opacity="0.9"/>
+                            <circle cx="85" cy="145" r="12" fill="#FFB5A7" opacity="0.7"/>
+                            <path d="M60 115 Q80 105 100 115 T140 115" fill="none" stroke="#F8AD9D" stroke-width="4" stroke-linecap="round"/>
+                        </g>
+
+                        <!-- 階段 1~3: 寵物本體 (幼年期、成長期、成年期) -->
+                        <g id="stage-creature" class="hidden">
+                            <!-- 成年期專屬：小翅膀 (Stage 3) -->
+                            <g id="evo-wings" class="hidden">
+                                <path d="M45 110 C10 80, 5 130, 42 135 Z" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="3"/>
+                                <path d="M155 110 C190 80, 195 130, 158 135 Z" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="3"/>
+                            </g>
+
+                            <!-- 小腳腳 -->
+                            <ellipse cx="75" cy="172" rx="16" ry="10" fill="#FF8FA3"/>
+                            <ellipse cx="125" cy="172" rx="16" ry="10" fill="#FF8FA3"/>
+
+                            <!-- 身體主體 (Q彈水滴麻糬型) -->
+                            <path id="pet-body" d="M100 45 C145 45, 168 90, 165 138 C162 168, 135 175, 100 175 C65 175, 38 168, 35 138 C32 90, 55 45, 100 45 Z" fill="#FFB3C1" stroke="#FF758F" stroke-width="4"/>
+                            
+                            <!-- 肚子亮面 -->
+                            <ellipse cx="100" cy="135" rx="38" ry="28" fill="#FFF0F3" opacity="0.85"/>
+
+                            <!-- 成長期專屬：頭頂呆毛/小角 (Stage 2+) -->
+                            <g id="evo-horns" class="hidden">
+                                <path d="M68 55 L55 28 L82 48 Z" fill="#FFD166" stroke="#F4A261" stroke-width="3" stroke-linejoin="round"/>
+                                <path d="M132 55 L145 28 L118 48 Z" fill="#FFD166" stroke="#F4A261" stroke-width="3" stroke-linejoin="round"/>
+                            </g>
+
+                            <!-- 成年期專屬：小皇冠 (Stage 3) -->
+                            <g id="evo-crown" class="hidden" transform="translate(75, 12)">
+                                <path d="M5 30 L0 8 L15 20 L25 4 L35 20 L50 8 L45 30 Z" fill="#FFD700" stroke="#F59E0B" stroke-width="2.5" stroke-linejoin="round"/>
+                                <circle cx="25" cy="22" r="3" fill="#EF4444"/>
+                            </g>
+
+                            <!-- 小手手 -->
+                            <path d="M40 120 Q22 125 32 140 Q42 145 46 132" fill="#FFB3C1" stroke="#FF758F" stroke-width="3.5" stroke-linecap="round"/>
+                            <path d="M160 120 Q178 125 168 140 Q158 145 154 132" fill="#FFB3C1" stroke="#FF758F" stroke-width="3.5" stroke-linecap="round"/>
+
+                            <!-- 腮紅 -->
+                            <ellipse cx="62" cy="112" rx="10" ry="6" fill="#FF4D6D" opacity="0.45"/>
+                            <ellipse cx="138" cy="112" rx="10" ry="6" fill="#FF4D6D" opacity="0.45"/>
+
+                            <!-- 表情系統：眼睛 -->
+                            <!-- 正常眼睛 -->
+                            <g id="eyes-normal" class="eye-blink">
+                                <circle cx="75" cy="98" r="8" fill="#2B2D42"/>
+                                <circle cx="72" cy="95" r="3" fill="#FFFFFF"/>
+                                <circle cx="125" cy="98" r="8" fill="#2B2D42"/>
+                                <circle cx="122" cy="95" r="3" fill="#FFFFFF"/>
+                            </g>
+                            <!-- 開心彎彎眼 -->
+                            <g id="eyes-happy" class="hidden">
+                                <path d="M65 100 Q75 88 85 100" fill="none" stroke="#2B2D42" stroke-width="4" stroke-linecap="round"/>
+                                <path d="M115 100 Q125 88 135 100" fill="none" stroke="#2B2D42" stroke-width="4" stroke-linecap="round"/>
+                            </g>
+                            <!-- 睡覺閉眼 -->
+                            <g id="eyes-sleep" class="hidden">
+                                <path d="M65 98 Q75 106 85 98" fill="none" stroke="#2B2D42" stroke-width="3.5" stroke-linecap="round"/>
+                                <path d="M115 98 Q125 106 135 98" fill="none" stroke="#2B2D42" stroke-width="3.5" stroke-linecap="round"/>
+                            </g>
+                            <!-- 委屈/生病眼 -->
+                            <g id="eyes-sad" class="hidden">
+                                <path d="M67 93 L83 103 M83 93 L67 103" stroke="#2B2D42" stroke-width="3.5" stroke-linecap="round"/>
+                                <path d="M117 93 L133 103 M133 93 L117 103" stroke="#2B2D42" stroke-width="3.5" stroke-linecap="round"/>
+                            </g>
+
+                            <!-- 表情系統：嘴巴 -->
+                            <path id="mouth-normal" d="M92 110 Q100 118 108 110" fill="none" stroke="#2B2D42" stroke-width="3.5" stroke-linecap="round"/>
+                            <path id="mouth-happy" class="hidden" d="M88 108 Q100 128 112 108 Z" fill="#FF4D6D" stroke="#2B2D42" stroke-width="3" stroke-linejoin="round"/>
+                            <path id="mouth-sad" class="hidden" d="M90 118 Q100 108 110 118" fill="none" stroke="#2B2D42" stroke-width="3.5" stroke-linecap="round"/>
+                            <circle id="mouth-eat" class="hidden" cx="100" cy="113" r="7" fill="#FF4D6D" stroke="#2B2D42" stroke-width="3"/>
+                        </g>
+                    </svg>
+                </div>
+
+                <!-- 睡眠遮罩提示 -->
+                <div id="sleep-overlay" class="hidden absolute inset-0 bg-indigo-950/40 pointer-events-none flex items-start justify-center pt-4">
+                    <span class="bg-indigo-900/80 text-yellow-200 text-xs px-3 py-1 rounded-full border border-indigo-400/30">🌙 正在香甜熟睡中... (點擊關燈按鈕起床)</span>
+                </div>
+
+                <!-- 內建小遊戲畫面覆蓋層 (接星星遊戲) -->
+                <div id="minigame-overlay" class="hidden absolute inset-0 bg-slate-900/90 z-40 flex flex-col items-center justify-between p-4 text-white">
+                    <div class="w-full flex justify-between items-center text-sm font-bold">
+                        <span class="bg-amber-500/20 text-amber-300 px-3 py-1 rounded-full">得分: <span id="game-score">0</span></span>
+                        <span class="text-pink-300">左右移動接住星星！</span>
+                        <span class="bg-rose-500/20 text-rose-300 px-3 py-1 rounded-full">時間: <span id="game-timer">15</span>s</span>
+                    </div>
+                    
+                    <canvas id="game-canvas" class="w-full h-48 bg-slate-800/80 rounded-xl border border-slate-700 my-2 touch-none"></canvas>
+                    
+                    <div class="flex gap-4 w-full justify-center">
+                        <button onmousedown="moveBasket(-1)" ontouchstart="moveBasket(-1)" class="bg-white/20 hover:bg-white/30 active:bg-white/40 px-6 py-2 rounded-xl font-bold text-lg">⬅️ 左移</button>
+                        <button onclick="endMiniGame(true)" class="bg-rose-500 hover:bg-rose-600 px-4 py-2 rounded-xl text-sm font-bold">結束</button>
+                        <button onmousedown="moveBasket(1)" ontouchstart="moveBasket(1)" class="bg-white/20 hover:bg-white/30 active:bg-white/40 px-6 py-2 rounded-xl font-bold text-lg">右移 ➡️</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 底部五大互動功能按鈕 -->
+            <div class="w-full grid grid-cols-5 gap-2 sm:gap-3 mt-5">
+                <button onclick="toggleFeedMenu()" id="btn-feed" class="btn-3d bg-amber-400 hover:bg-amber-500 text-white rounded-2xl py-3 flex flex-col items-center justify-center gap-1">
+                    <span class="text-xl sm:text-2xl">🍙</span>
+                    <span class="text-xs font-bold">餵食</span>
+                </button>
+                <button onclick="startMiniGame()" id="btn-play" class="btn-3d bg-sky-400 hover:bg-sky-500 text-white rounded-2xl py-3 flex flex-col items-center justify-center gap-1">
+                    <span class="text-xl sm:text-2xl">🎮</span>
+                    <span class="text-xs font-bold">玩耍</span>
+                </button>
+                <button onclick="cleanPet()" id="btn-clean" class="btn-3d bg-teal-400 hover:bg-teal-500 text-white rounded-2xl py-3 flex flex-col items-center justify-center gap-1">
+                    <span class="text-xl sm:text-2xl">🛁</span>
+                    <span class="text-xs font-bold">洗澡</span>
+                </button>
+                <button onclick="toggleSleep()" id="btn-sleep" class="btn-3d bg-indigo-500 hover:bg-indigo-600 text-white rounded-2xl py-3 flex flex-col items-center justify-center gap-1">
+                    <span class="text-xl sm:text-2xl" id="sleep-btn-icon">🌙</span>
+                    <span class="text-xs font-bold" id="sleep-btn-text">睡覺</span>
+                </button>
+                <button onclick="petInteract()" id="btn-pet" class="btn-3d bg-rose-400 hover:bg-rose-500 text-white rounded-2xl py-3 flex flex-col items-center justify-center gap-1">
+                    <span class="text-xl sm:text-2xl">💕</span>
+                    <span class="text-xs font-bold">撫摸</span>
+                </button>
+            </div>
+
+            <!-- 食物選擇抽屜選單 (點擊餵食時展開) -->
+            <div id="feed-menu" class="hidden w-full mt-4 bg-white/95 rounded-2xl p-3 shadow-md border-2 border-amber-200 transition-all">
+                <div class="flex justify-between items-center mb-2 px-1">
+                    <span class="text-xs font-bold text-amber-800">選擇要餵食的食物：</span>
+                    <button onclick="toggleFeedMenu()" class="text-gray-400 hover:text-gray-600 text-xs font-bold">✕ 關閉</button>
+                </div>
+                <div class="grid grid-cols-4 gap-2">
+                    <button onclick="feedPet('riceball')" class="flex flex-col items-center p-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 transition">
+                        <span class="text-2xl">🍙</span>
+                        <span class="text-xs font-bold text-gray-700 mt-1">飯糰</span>
+                        <span class="text-[10px] text-amber-600 font-bold">免費</span>
+                    </button>
+                    <button onclick="feedPet('apple')" class="flex flex-col items-center p-2 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 transition">
+                        <span class="text-2xl">🍎</span>
+                        <span class="text-xs font-bold text-gray-700 mt-1">蘋果</span>
+                        <span class="text-[10px] text-amber-600 font-bold">🪙 10</span>
+                    </button>
+                    <button onclick="feedPet('cake')" class="flex flex-col items-center p-2 rounded-xl bg-pink-50 hover:bg-pink-100 border border-pink-200 transition">
+                        <span class="text-2xl">🍰</span>
+                        <span class="text-xs font-bold text-gray-700 mt-1">草莓蛋糕</span>
+                        <span class="text-[10px] text-amber-600 font-bold">🪙 25</span>
+                    </button>
+                    <button onclick="feedPet('medicine')" class="flex flex-col items-center p-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition">
+                        <span class="text-2xl">💊</span>
+                        <span class="text-xs font-bold text-gray-700 mt-1">元氣藥水</span>
+                        <span class="text-[10px] text-amber-600 font-bold">🪙 30</span>
+                    </button>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- 右側/下方：狀態數值面板與寵物日記 (佔 5 欄) -->
+        <div class="lg:col-span-5 flex flex-col gap-5 w-full">
+            
+            <!-- 五大核心數值卡片 -->
+            <div class="bg-white/90 backdrop-blur-md rounded-3xl p-5 shadow-lg border border-white">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+                        <span>📊</span> 寵物健康狀態
+                    </h2>
+                    <span id="pet-mood-text" class="text-xs font-bold px-2.5 py-1 rounded-full bg-green-100 text-green-700">活力滿滿</span>
+                </div>
+
+                <div class="space-y-3.5">
+                    <!-- 飽食度 -->
+                    <div>
+                        <div class="flex justify-between text-xs font-bold mb-1">
+                            <span class="text-gray-600">🍙 飽食度 (Hunger)</span>
+                            <span id="val-hunger" class="text-gray-800">80%</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
+                            <div id="bar-hunger" class="bg-amber-400 h-full rounded-full transition-all duration-500" style="width: 80%"></div>
+                        </div>
+                    </div>
+
+                    <!-- 心情值 -->
+                    <div>
+                        <div class="flex justify-between text-xs font-bold mb-1">
+                            <span class="text-gray-600">💖 心情值 (Happiness)</span>
+                            <span id="val-happiness" class="text-gray-800">80%</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
+                            <div id="bar-happiness" class="bg-pink-400 h-full rounded-full transition-all duration-500" style="width: 80%"></div>
+                        </div>
+                    </div>
+
+                    <!-- 清潔度 -->
+                    <div>
+                        <div class="flex justify-between text-xs font-bold mb-1">
+                            <span class="text-gray-600">✨ 清潔度 (Cleanliness)</span>
+                            <span id="val-cleanliness" class="text-gray-800">90%</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
+                            <div id="bar-cleanliness" class="bg-teal-400 h-full rounded-full transition-all duration-500" style="width: 90%"></div>
+                        </div>
+                    </div>
+
+                    <!-- 體力值 -->
+                    <div>
+                        <div class="flex justify-between text-xs font-bold mb-1">
+                            <span class="text-gray-600">⚡ 體力值 (Energy)</span>
+                            <span id="val-energy" class="text-gray-800">85%</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
+                            <div id="bar-energy" class="bg-indigo-400 h-full rounded-full transition-all duration-500" style="width: 85%"></div>
+                        </div>
+                    </div>
+
+                    <!-- 健康度 -->
+                    <div>
+                        <div class="flex justify-between text-xs font-bold mb-1">
+                            <span class="text-gray-600">❤️ 健康度 (Health)</span>
+                            <span id="val-health" class="text-gray-800">100%</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
+                            <div id="bar-health" class="bg-emerald-500 h-full rounded-full transition-all duration-500" style="width: 100%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 寵物成長日記與事件紀錄 -->
+            <div class="bg-white/90 backdrop-blur-md rounded-3xl p-5 shadow-lg border border-white flex flex-col h-64">
+                <div class="flex justify-between items-center mb-3">
+                    <h2 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+                        <span>📖</span> 寵物成長日記
+                    </h2>
+                    <button onclick="openResetModal()" class="text-xs text-gray-400 hover:text-rose-500 underline transition">
+                        重新領養
+                    </button>
+                </div>
+                
+                <div id="log-container" class="flex-1 overflow-y-auto space-y-2 pr-1 text-xs text-gray-600">
+                    <!-- 動態生成日記項目 -->
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- 自訂互動彈窗 (改名 / 提示訊息 / 重置確認) -->
+    <div id="custom-modal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl transform transition-all">
+            <h3 id="modal-title" class="text-lg font-bold text-gray-800 mb-2">修改寵物名字</h3>
+            <p id="modal-desc" class="text-sm text-gray-600 mb-4">請為你的小寵物取一個可愛的名字吧！</p>
+            
+            <input type="text" id="modal-input" maxlength="10" placeholder="輸入新名字..." class="hidden w-full border-2 border-pink-200 focus:border-pink-400 rounded-xl px-4 py-2.5 text-sm font-bold outline-none mb-4">
+            
+            <div class="flex justify-end gap-2">
+                <button id="modal-cancel" onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm font-bold text-gray-500 hover:bg-gray-100 transition">取消</button>
+                <button id="modal-confirm" class="px-5 py-2 rounded-xl text-sm font-bold bg-pink-500 hover:bg-pink-600 text-white shadow-md transition">確定</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 虛擬小寵物核心邏輯與狀態管理
+         */
+        const STORAGE_KEY = 'virtual_pet_save_v1';
+
+        // 預設寵物初始資料
+        const defaultPetState = {
+            name: '波波',
+            stage: 0, // 0: 蛋蛋期, 1: 幼年期, 2: 成長期, 3: 成年期
+            level: 1,
+            xp: 0,
+            coins: 100,
+            hunger: 80,
+            happiness: 80,
+            cleanliness: 90,
+            energy: 85,
+            health: 100,
+            poops: 0,
+            isSleeping: false,
+            lastUpdated: Date.now(),
+            logs: []
+        };
+
+        let pet = { ...defaultPetState };
+        let gameLoopInterval = null;
+        let speechTimeout = null;
+        let actionAnimTimeout = null;
+
+        // 進化階段定義
+        const STAGES = [
+            { name: '蛋蛋期', minLevel: 1, color: '#FFF8E7' },
+            { name: '幼年期', minLevel: 2, color: '#FFB3C1' },
+            { name: '成長期', minLevel: 5, color: '#FF8FA3' },
+            { name: '成年期', minLevel: 10, color: '#FF758F' }
+        ];
+
+        // 食物清單定義
+        const FOODS = {
+            riceball: { name: '香噴噴飯糰', cost: 0, hunger: 15, happiness: 5, health: 2, xp: 10, emoji: '🍙' },
+            apple: { name: '脆甜紅蘋果', cost: 10, hunger: 25, happiness: 10, health: 8, xp: 18, emoji: '🍎' },
+            cake: { name: '豪華草莓蛋糕', cost: 25, hunger: 35, happiness: 30, health: 0, xp: 30, emoji: '🍰' },
+            medicine: { name: '特調元氣藥水', cost: 30, hunger: 5, happiness: -5, health: 40, xp: 15, emoji: '💊' }
+        };
+
+        /**
+         * 初始化與存檔讀取
+         */
+        function initApp() {
+            loadGame();
+            calculateOfflineProgress();
+            renderAll();
+            startMainLoop();
+            if (pet.logs.length === 0) {
+                addLog('🎉 歡迎來到夢幻寵物機！快來照顧你的小寶貝吧！');
+            }
+        }
+
+        function saveGame() {
+            pet.lastUpdated = Date.now();
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(pet));
+            } catch (e) {
+                console.error('存檔失敗:', e);
+            }
+        }
+
+        function loadGame() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    pet = { ...defaultPetState, ...parsed };
+                }
+            } catch (e) {
+                console.error('讀檔失敗:', e);
+            }
+        }
+
+        /**
+         * 計算離線期間的數值變化
+         */
+        function calculateOfflineProgress() {
+            const now = Date.now();
+            const elapsedSeconds = Math.floor((now - pet.lastUpdated) / 1000);
+            if (elapsedSeconds < 10) return; // 小於10秒不計算
+
+            // 每 30 秒為一個衰減單位，最多計算 12 小時 (1440 單位)
+            const ticks = Math.min(Math.floor(elapsedSeconds / 30), 1440);
+            if (ticks > 0) {
+                if (pet.isSleeping) {
+                    pet.energy = clamp(pet.energy + ticks * 2.5, 0, 100);
+                    pet.hunger = clamp(pet.hunger - ticks * 0.5, 0, 100);
+                    addLog(`💤 離線期間 ${pet.name} 睡得很香，體力恢復了！`);
+                } else {
+                    pet.hunger = clamp(pet.hunger - ticks * 1.2, 0, 100);
+                    pet.happiness = clamp(pet.happiness - ticks * 1.0, 0, 100);
+                    pet.cleanliness = clamp(pet.cleanliness - ticks * 0.8, 0, 100);
+                    pet.energy = clamp(pet.energy - ticks * 0.6, 0, 100);
+                    
+                    // 離線可能產生便便
+                    const newPoops = Math.min(3 - pet.poops, Math.floor(ticks / 20));
+                    if (newPoops > 0) {
+                        pet.poops += newPoops;
+                    }
+                    addLog(`⏰ 你離開了約 ${Math.floor(elapsedSeconds / 60)} 分鐘，快看看 ${pet.name} 的狀態吧！`);
+                }
+                updateHealthAndStage();
+                saveGame();
+            }
+        }
+
+        /**
+         * 主遊戲時間迴圈 (每 3 秒執行一次)
+         */
+        function startMainLoop() {
+            if (gameLoopInterval) clearInterval(gameLoopInterval);
+            gameLoopInterval = setInterval(() => {
+                if (pet.isSleeping) {
+                    // 睡覺模式：快速恢復體力，緩慢消耗飽食
+                    pet.energy = clamp(pet.energy + 3, 0, 100);
+                    pet.hunger = clamp(pet.hunger - 0.4, 0, 100);
+                    if (pet.energy >= 100) {
+                        toggleSleep(); // 睡飽自動起床
+                        showSpeech('睡飽啦！早安～☀️');
+                        addLog(`☀️ ${pet.name} 睡飽自動醒來了！`);
+                    }
+                } else {
+                    // 清醒模式：數值自然隨時間下降
+                    pet.hunger = clamp(pet.hunger - 0.8, 0, 100);
+                    pet.happiness = clamp(pet.happiness - 0.6, 0, 100);
+                    pet.cleanliness = clamp(pet.cleanliness - 0.5, 0, 100);
+                    pet.energy = clamp(pet.energy - 0.4, 0, 100);
+
+                    // 隨機產生便便 (當飽食度高且清潔度下降時)
+                    if (pet.stage > 0 && pet.poops < 3 && Math.random() < 0.06) {
+                        pet.poops++;
+                        pet.cleanliness = clamp(pet.cleanliness - 15, 0, 100);
+                        addLog(`💩 ${pet.name} 便便了，快幫忙清理吧！`);
+                        showSpeech('哎呀，肚子好順暢...💩');
+                    }
+                }
+
+                // 若有便便未清理，持續扣除清潔度與健康度
+                if (pet.poops > 0) {
+                    pet.cleanliness = clamp(pet.cleanliness - pet.poops * 0.8, 0, 100);
+                    pet.health = clamp(pet.health - pet.poops * 0.5, 0, 100);
+                }
+
+                // 若極度飢餓或髒亂，影響健康
+                if (pet.hunger < 15 || pet.cleanliness < 15) {
+                    pet.health = clamp(pet.health - 1.2, 0, 100);
+                } else if (pet.hunger > 60 && pet.cleanliness > 60 && pet.poops === 0) {
+                    // 狀態良好時緩慢恢復健康
+                    pet.health = clamp(pet.health + 0.5, 0, 100);
+                }
+
+                updateHealthAndStage();
+                renderAll();
+                saveGame();
+            }, 3000);
+        }
+
+        /**
+         * 檢查經驗值升級與外觀進化
+         */
+        function gainXP(amount) {
+            pet.xp += amount;
+            const requiredXP = pet.level * 100;
+            if (pet.xp >= requiredXP) {
+                pet.xp -= requiredXP;
+                pet.level++;
+                pet.coins += 20;
+                spawnParticles('⭐', 8);
+                addLog(`🎊 恭喜！${pet.name} 升到了 Lv.${pet.level}，獲得 20 金幣！`);
+                showSpeech(`升級啦！Lv.${pet.level} 🎉`);
+                updateHealthAndStage();
+            }
+        }
+
+        function updateHealthAndStage() {
+            let newStage = 0;
+            if (pet.level >= 10) newStage = 3;
+            else if (pet.level >= 5) newStage = 2;
+            else if (pet.level >= 2) newStage = 1;
+
+            if (newStage > pet.stage) {
+                pet.stage = newStage;
+                spawnParticles('✨', 12);
+                const stageName = STAGES[pet.stage].name;
+                addLog(`🌟 奇蹟發生了！${pet.name} 進化成了【${stageName}】！`);
+                showSpeech(`我進化成${stageName}了！✨`);
+            }
+        }
+
+        /**
+         * 互動功能：餵食
+         */
+        function toggleFeedMenu() {
+            if (pet.isSleeping) {
+                showSpeech('Zzz... 睡覺中不能吃東西喔');
+                return;
+            }
+            const menu = document.getElementById('feed-menu');
+            menu.classList.toggle('hidden');
+        }
+
+        function feedPet(foodKey) {
+            if (pet.isSleeping) return;
+            const food = FOODS[foodKey];
+            if (!food) return;
+
+            if (pet.coins < food.cost) {
+                showSpeech('金幣不夠買這個呢...🪙');
+                return;
+            }
+
+            if (pet.hunger >= 98 && foodKey !== 'medicine') {
+                showSpeech('肚子已經圓滾滾吃不下啦！😆');
+                return;
+            }
+
+            pet.coins -= food.cost;
+            pet.hunger = clamp(pet.hunger + food.hunger, 0, 100);
+            pet.happiness = clamp(pet.happiness + food.happiness, 0, 100);
+            pet.health = clamp(pet.health + food.health, 0, 100);
+            
+            gainXP(food.xp);
+            triggerPetAnimation('anim-eat', 1400);
+            setTemporaryExpression('eat', 1400);
+            spawnParticles(food.emoji, 5);
+            
+            showSpeech(`好好吃喔！最喜歡${food.name}了！`);
+            addLog(`${food.emoji} 餵食了「${food.name}」，飽食度 +${food.hunger}`);
+            
+            document.getElementById('feed-menu').classList.add('hidden');
+            renderAll();
+            saveGame();
+        }
+
+        /**
+         * 互動功能：洗澡與清理便便
+         */
+        function cleanPet() {
+            if (pet.isSleeping) {
+                showSpeech('Zzz... 別吵我睡覺嘛');
+                return;
+            }
+
+            const hadPoop = pet.poops > 0;
+            pet.poops = 0;
+            pet.cleanliness = 100;
+            pet.happiness = clamp(pet.happiness + 10, 0, 100);
+            gainXP(15);
+
+            triggerPetAnimation('anim-jump', 700);
+            setTemporaryExpression('happy', 1500);
+            spawnParticles('🫧', 10);
+
+            if (hadPoop) {
+                showSpeech('便便清乾淨了，香噴噴！✨');
+                addLog(`🛁 幫 ${pet.name} 洗了泡泡浴並清理了便便！`);
+            } else {
+                showSpeech('洗香香好舒服呀～🫧');
+                addLog(`🛁 幫 ${pet.name} 洗了個舒服的泡泡浴！`);
+            }
+
+            renderAll();
+            saveGame();
+        }
+
+        /**
+         * 互動功能：睡覺 / 關燈切換
+         */
+        function toggleSleep() {
+            pet.isSleeping = !pet.isSleeping;
+            document.getElementById('feed-menu').classList.add('hidden');
+            
+            if (pet.isSleeping) {
+                showSpeech('晚安... 祝我有個好夢 🌙');
+                addLog(`🌙 關燈了，${pet.name} 進入睡眠模式。`);
+            } else {
+                showSpeech('早安！充滿活力的一天！☀️');
+                addLog(`☀️ 開燈了，${pet.name} 醒了過來。`);
+            }
+            renderAll();
+            saveGame();
+        }
+
+        /**
+         * 互動功能：撫摸寵物
+         */
+        function petInteract() {
+            if (pet.isSleeping) {
+                showSpeech('呼嚕... Zzz... (被摸得很舒服)');
+                spawnParticles('💤', 3);
+                return;
+            }
+
+            // 如果是蛋蛋期，撫摸可以加速孵化
+            if (pet.stage === 0) {
+                triggerPetAnimation('anim-wobble', 1000);
+                spawnParticles('💕', 4);
+                gainXP(25);
+                showSpeech('蛋蛋輕輕搖晃了一下！好像快孵化了！🥚');
+                return;
+            }
+
+            pet.happiness = clamp(pet.happiness + 5, 0, 100);
+            gainXP(5);
+            triggerPetAnimation('anim-jump', 600);
+            setTemporaryExpression('happy', 1200);
+            spawnParticles('❤️', 5);
+
+            const quotes = [
+                '最喜歡主人摸摸我了！💕',
+                '嘿嘿，好癢喔～😆',
+                '有你陪著我真幸福！✨',
+                '我們永遠是好朋友喔！🎵',
+                '心情變得超級好！🌟'
+            ];
+            showSpeech(quotes[Math.floor(Math.random() * quotes.length)]);
+            renderAll();
+            saveGame();
+        }
+
+        /**
+         * 內建小遊戲：接星星大作戰 (Canvas 互動)
+         */
+        let gameCanvas, gameCtx, gameTimerInt, gameAnimFrame;
+        let gameScore = 0;
+        let gameTimeLeft = 15;
+        let basketX = 150;
+        let fallingStars = [];
+        let isGameRunning = false;
+
+        function startMiniGame() {
+            if (pet.isSleeping) {
+                showSpeech('睡覺中不能玩遊戲喔 Zzz');
+                return;
+            }
+            if (pet.stage === 0) {
+                showSpeech('蛋蛋還不能玩遊戲，多摸摸我吧！🥚');
+                return;
+            }
+            if (pet.energy < 15) {
+                showSpeech('好累喔... 先讓我睡一覺恢復體力吧 😫');
+                return;
+            }
+
+            document.getElementById('feed-menu').classList.add('hidden');
+            const overlay = document.getElementById('minigame-overlay');
+            overlay.classList.remove('hidden');
+
+            gameCanvas = document.getElementById('game-canvas');
+            gameCtx = gameCanvas.getContext('2d');
+            // 依據容器實際大小設定解析度
+            gameCanvas.width = gameCanvas.offsetWidth;
+            gameCanvas.height = gameCanvas.offsetHeight;
+
+            gameScore = 0;
+            gameTimeLeft = 15;
+            basketX = gameCanvas.width / 2;
+            fallingStars = [];
+            isGameRunning = true;
+
+            document.getElementById('game-score').innerText = gameScore;
+            document.getElementById('game-timer').innerText = gameTimeLeft;
+
+            // 綁定滑鼠與觸控拖曳控制籃子
+            gameCanvas.onmousemove = (e) => {
+                const rect = gameCanvas.getBoundingClientRect();
+                basketX = e.clientX - rect.left;
+            };
+            gameCanvas.ontouchmove = (e) => {
+                e.preventDefault();
+                const rect = gameCanvas.getBoundingClientRect();
+                basketX = e.touches[0].clientX - rect.left;
+            };
+
+            // 倒數計時器
+            gameTimerInt = setInterval(() => {
+                gameTimeLeft--;
+                document.getElementById('game-timer').innerText = gameTimeLeft;
+                if (gameTimeLeft <= 0) {
+                    endMiniGame(false);
+                }
+            }, 1000);
+
+            updateMiniGame();
+        }
+
+        function moveBasket(dir) {
+            if (!isGameRunning) return;
+            basketX = clamp(basketX + dir * 35, 25, gameCanvas.width - 25);
+        }
+
+        function updateMiniGame() {
+            if (!isGameRunning) return;
+
+            gameCtx.clearRect(0, 0, gameCanvas.width, gameCanvas.height);
+
+            // 隨機生成掉落物 (星星加分，炸彈扣分)
+            if (Math.random() < 0.08) {
+                const isBomb = Math.random() < 0.2;
+                fallingStars.push({
+                    x: Math.random() * (gameCanvas.width - 30) + 15,
+                    y: -15,
+                    speed: 2.5 + Math.random() * 2,
+                    type: isBomb ? '💣' : '⭐'
+                });
+            }
+
+            // 繪製玩家籃子 (小寵物頭像)
+            basketX = clamp(basketX, 25, gameCanvas.width - 25);
+            gameCtx.font = '32px Arial';
+            gameCtx.textAlign = 'center';
+            gameCtx.fillText('🧺', basketX, gameCanvas.height - 12);
+
+            // 更新與繪製掉落物
+            for (let i = fallingStars.length - 1; i >= 0; i--) {
+                let item = fallingStars[i];
+                item.y += item.speed;
+
+                gameCtx.font = '24px Arial';
+                gameCtx.fillText(item.type, item.x, item.y);
+
+                // 碰撞偵測
+                if (item.y >= gameCanvas.height - 38 && item.y <= gameCanvas.height - 5 && Math.abs(item.x - basketX) < 32) {
+                    if (item.type === '⭐') {
+                        gameScore += 10;
+                    } else {
+                        gameScore = Math.max(0, gameScore - 15);
+                    }
+                    document.getElementById('game-score').innerText = gameScore;
+                    fallingStars.splice(i, 1);
+                    continue;
+                }
+
+                // 超出畫面移除
+                if (item.y > gameCanvas.height + 20) {
+                    fallingStars.splice(i, 1);
+                }
+            }
+
+            gameAnimFrame = requestAnimationFrame(updateMiniGame);
+        }
+
+        function endMiniGame(manual) {
+            isGameRunning = false;
+            clearInterval(gameTimerInt);
+            cancelAnimationFrame(gameAnimFrame);
+            document.getElementById('minigame-overlay').classList.add('hidden');
+
+            // 結算獎勵
+            const earnedCoins = Math.floor(gameScore / 5) + 5;
+            const earnedXP = Math.floor(gameScore / 2) + 15;
+            
+            pet.energy = clamp(pet.energy - 15, 0, 100);
+            pet.hunger = clamp(pet.hunger - 10, 0, 100);
+            pet.happiness = clamp(pet.happiness + 25, 0, 100);
+            pet.coins += earnedCoins;
+            
+            gainXP(earnedXP);
+            triggerPetAnimation('anim-jump', 800);
+            setTemporaryExpression('happy', 1500);
+            spawnParticles('🪙', 6);
+
+            showSpeech(`遊戲太好玩了！賺到 ${earnedCoins} 金幣！🎉`);
+            addLog(`🎮 玩了「接星星遊戲」獲得 ${gameScore} 分，賺取 🪙${earnedCoins} 與心情大幅提升！`);
+            
+            renderAll();
+            saveGame();
+        }
+
+        /**
+         * 畫面渲染與視覺更新
+         */
+        function renderAll() {
+            // 基本資訊
+            document.getElementById('pet-name-display').innerText = pet.name;
+            document.getElementById('stage-badge').innerText = STAGES[pet.stage].name;
+            document.getElementById('coin-display').innerText = pet.coins;
+            document.getElementById('level-display').innerText = pet.level;
+
+            // 經驗值條
+            const xpPercent = Math.min(100, (pet.xp / (pet.level * 100)) * 100);
+            document.getElementById('xp-bar').style.width = `${xpPercent}%`;
+
+            // 五項狀態條與顏色動態調整
+            updateStatBar('hunger', pet.hunger, 'bg-amber-400');
+            updateStatBar('happiness', pet.happiness, 'bg-pink-400');
+            updateStatBar('cleanliness', pet.cleanliness, 'bg-teal-400');
+            updateStatBar('energy', pet.energy, 'bg-indigo-400');
+            updateStatBar('health', pet.health, 'bg-emerald-500');
+
+            // 狀態總結標籤
+            const moodText = document.getElementById('pet-mood-text');
+            if (pet.isSleeping) {
+                moodText.innerText = '香甜熟睡中';
+                moodText.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-700';
+            } else if (pet.health < 40) {
+                moodText.innerText = '身體不舒服';
+                moodText.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-rose-100 text-rose-700';
+            } else if (pet.hunger < 30) {
+                moodText.innerText = '肚子餓扁了';
+                moodText.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700';
+            } else if (pet.happiness > 75 && pet.energy > 50) {
+                moodText.innerText = '超級開心';
+                moodText.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-green-100 text-green-700';
+            } else {
+                moodText.innerText = '平靜悠閒';
+                moodText.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-sky-100 text-sky-700';
+            }
+
+            // 日夜場景切換
+            const screen = document.getElementById('pet-screen');
+            const skyDecor = document.getElementById('sky-decor');
+            const sleepOverlay = document.getElementById('sleep-overlay');
+            const zzzContainer = document.getElementById('zzz-container');
+            const sleepBtnText = document.getElementById('sleep-btn-text');
+            const sleepBtnIcon = document.getElementById('sleep-btn-icon');
+
+            if (pet.isSleeping) {
+                screen.classList.remove('screen-day');
+                screen.classList.add('screen-night');
+                skyDecor.innerText = '🌙';
+                sleepOverlay.classList.remove('hidden');
+                zzzContainer.classList.remove('hidden');
+                sleepBtnText.innerText = '開燈';
+                sleepBtnIcon.innerText = '☀️';
+            } else {
+                screen.classList.remove('screen-night');
+                screen.classList.add('screen-day');
+                skyDecor.innerText = '☀️';
+                sleepOverlay.classList.add('hidden');
+                zzzContainer.classList.add('hidden');
+                sleepBtnText.innerText = '睡覺';
+                sleepBtnIcon.innerText = '🌙';
+            }
+
+            // 寵物外觀進化階段切換
+            const stageEgg = document.getElementById('stage-egg');
+            const stageCreature = document.getElementById('stage-creature');
+            const evoHorns = document.getElementById('evo-horns');
+            const evoWings = document.getElementById('evo-wings');
+            const evoCrown = document.getElementById('evo-crown');
+            const petBody = document.getElementById('pet-body');
+
+            if (pet.stage === 0) {
+                stageEgg.classList.remove('hidden');
+                stageCreature.classList.add('hidden');
+            } else {
+                stageEgg.classList.add('hidden');
+                stageCreature.classList.remove('hidden');
+                petBody.setAttribute('fill', STAGES[pet.stage].color);
+
+                // 進化配件顯示
+                evoHorns.classList.toggle('hidden', pet.stage < 2);
+                evoWings.classList.toggle('hidden', pet.stage < 3);
+                evoCrown.classList.toggle('hidden', pet.stage < 3);
+            }
+
+            // 渲染預設表情 (若沒有正在播放暫時表情)
+            if (!isTempExpressionActive) {
+                updateDefaultExpression();
+            }
+
+            // 渲染便便
+            const poopContainer = document.getElementById('poop-container');
+            poopContainer.innerHTML = '';
+            for (let i = 0; i < pet.poops; i++) {
+                const poopEl = document.createElement('span');
+                poopEl.className = 'text-2xl sm:text-3xl animate-bounce';
+                poopEl.innerText = '💩';
+                poopContainer.appendChild(poopEl);
+            }
+
+            // 渲染日記
+            renderLogs();
+        }
+
+        function updateStatBar(key, value, defaultColorClass) {
+            const rounded = Math.round(value);
+            document.getElementById(`val-${key}`).innerText = `${rounded}%`;
+            const bar = document.getElementById(`bar-${key}`);
+            bar.style.width = `${rounded}%`;
+
+            // 低於 25% 時變紅色警示
+            if (rounded < 25) {
+                bar.className = 'bg-rose-500 h-full rounded-full transition-all duration-500';
+            } else {
+                bar.className = `${defaultColorClass} h-full rounded-full transition-all duration-500`;
+            }
+        }
+
+        /**
+         * 表情與動畫控制系統
+         */
+        let isTempExpressionActive = false;
+        let tempExpressionTimeout = null;
+
+        function setExpression(type) {
+            const eyes = ['eyes-normal', 'eyes-happy', 'eyes-sleep', 'eyes-sad'];
+            const mouths = ['mouth-normal', 'mouth-happy', 'mouth-sad', 'mouth-eat'];
+            
+            eyes.forEach(id => document.getElementById(id).classList.add('hidden'));
+            mouths.forEach(id => document.getElementById(id).classList.add('hidden'));
+
+            if (type === 'sleep') {
+                document.getElementById('eyes-sleep').classList.remove('hidden');
+                document.getElementById('mouth-normal').classList.remove('hidden');
+            } else if (type === 'happy') {
+                document.getElementById('eyes-happy').classList.remove('hidden');
+                document.getElementById('mouth-happy').classList.remove('hidden');
+            } else if (type === 'eat') {
+                document.getElementById('eyes-happy').classList.remove('hidden');
+                document.getElementById('mouth-eat').classList.remove('hidden');
+            } else if (type === 'sad') {
+                document.getElementById('eyes-sad').classList.remove('hidden');
+                document.getElementById('mouth-sad').classList.remove('hidden');
+            } else {
+                document.getElementById('eyes-normal').classList.remove('hidden');
+                document.getElementById('mouth-normal').classList.remove('hidden');
+            }
+        }
+
+        function updateDefaultExpression() {
+            if (pet.isSleeping) {
+                setExpression('sleep');
+            } else if (pet.health < 40 || pet.hunger < 25 || pet.cleanliness < 25) {
+                setExpression('sad');
+            } else if (pet.happiness > 80) {
+                setExpression('happy');
+            } else {
+                setExpression('normal');
+            }
+        }
+
+        function setTemporaryExpression(type, duration) {
+            isTempExpressionActive = true;
+            setExpression(type);
+            if (tempExpressionTimeout) clearTimeout(tempExpressionTimeout);
+            tempExpressionTimeout = setTimeout(() => {
+                isTempExpressionActive = false;
+                updateDefaultExpression();
+            }, duration);
+        }
+
+        function triggerPetAnimation(animClass, duration) {
+            const wrapper = document.getElementById('pet-wrapper');
+            wrapper.classList.remove('anim-breathe', 'anim-jump', 'anim-wobble', 'anim-eat');
+            void wrapper.offsetWidth; // 觸發重繪
+            wrapper.classList.add(animClass);
+
+            if (actionAnimTimeout) clearTimeout(actionAnimTimeout);
+            actionAnimTimeout = setTimeout(() => {
+                wrapper.classList.remove(animClass);
+                wrapper.classList.add('anim-breathe');
+            }, duration);
+        }
+
+        function showSpeech(text) {
+            const bubble = document.getElementById('speech-bubble');
+            bubble.innerText = text;
+            bubble.classList.remove('opacity-0');
+            
+            if (speechTimeout) clearTimeout(speechTimeout);
+            speechTimeout = setTimeout(() => {
+                bubble.classList.add('opacity-0');
+            }, 2800);
+        }
+
+        function spawnParticles(emoji, count) {
+            const container = document.getElementById('particle-container');
+            for (let i = 0; i < count; i++) {
+                const el = document.createElement('div');
+                el.innerText = emoji;
+                el.className = 'absolute text-2xl particle-float';
+                el.style.left = `${30 + Math.random() * 40}%`;
+                el.style.top = `${45 + Math.random() * 25}%`;
+                el.style.animationDelay = `${Math.random() * 0.3}s`;
+                container.appendChild(el);
+                
+                setTimeout(() => el.remove(), 1500);
+            }
+        }
+
+        /**
+         * 日記紀錄功能
+         */
+        function addLog(message) {
+            const now = new Date();
+            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            pet.logs.unshift({ time: timeStr, text: message });
+            if (pet.logs.length > 25) pet.logs.pop();
+            renderLogs();
+        }
+
+        function renderLogs() {
+            const container = document.getElementById('log-container');
+            container.innerHTML = pet.logs.map(log => `
+                <div class="bg-gray-50/90 rounded-xl px-3 py-2 border border-gray-100 flex items-start gap-2">
+                    <span class="text-[10px] font-bold text-pink-500 bg-pink-50 px-1.5 py-0.5 rounded mt-0.5 shrink-0">${log.time}</span>
+                    <span class="leading-relaxed">${log.text}</span>
+                </div>
+            `).join('');
+        }
+
+        /**
+         * 自訂彈窗控制 (取代瀏覽器原生 alert/prompt/confirm)
+         */
+        function openRenameModal() {
+            const modal = document.getElementById('custom-modal');
+            const title = document.getElementById('modal-title');
+            const desc = document.getElementById('modal-desc');
+            const input = document.getElementById('modal-input');
+            const confirmBtn = document.getElementById('modal-confirm');
+
+            title.innerText = '修改寵物名字';
+            desc.innerText = '請為你的小寵物取一個可愛的名字（最多 10 字）：';
+            input.value = pet.name;
+            input.classList.remove('hidden');
+
+            confirmBtn.onclick = () => {
+                const newName = input.value.trim();
+                if (newName) {
+                    pet.name = newName;
+                    addLog(`✏️ 寵物改名為「${pet.name}」囉！`);
+                    renderAll();
+                    saveGame();
+                }
+                closeModal();
+            };
+
+            modal.classList.remove('hidden');
+            input.focus();
+        }
+
+        function openResetModal() {
+            const modal = document.getElementById('custom-modal');
+            const title = document.getElementById('modal-title');
+            const desc = document.getElementById('modal-desc');
+            const input = document.getElementById('modal-input');
+            const confirmBtn = document.getElementById('modal-confirm');
+
+            title.innerText = '重新領養新寵物？';
+            desc.innerText = '確定要重置目前的進度，重新領養一顆新的寵物蛋嗎？此動作無法復原喔！';
+            input.classList.add('hidden');
+
+            confirmBtn.onclick = () => {
+                localStorage.removeItem(STORAGE_KEY);
+                pet = { ...defaultPetState, lastUpdated: Date.now(), logs: [] };
+                addLog('🥚 領養了一顆全新的神秘寵物蛋！');
+                renderAll();
+                saveGame();
+                closeModal();
+            };
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('custom-modal').classList.add('hidden');
+        }
+
+        // 數值限制輔助函式
+        function clamp(val, min, max) {
+            return Math.max(min, Math.min(max, val));
+        }
+
+        // 啟動應用程式
+        window.onload = initApp;
+    </script>
+</body>
+</html>
